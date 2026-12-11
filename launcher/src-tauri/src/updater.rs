@@ -16,7 +16,9 @@ use zip::ZipArchive;
 
 use crate::{config::Config, process};
 
-pub const REPO: &str = "skuza-oss/vodka";
+// The AMD fork: updates from the original project would replace this build with one for
+// NVIDIA only.
+pub const REPO: &str = "abimaelfrancot/vodka";
 
 /// Where releases are published. GitHub is asked first; the mirror on
 /// git.gtahub.st (Forgejo, same release JSON shape) is used when GitHub
@@ -232,12 +234,7 @@ fn append_suffix(path: &Path, suffix: &str) -> PathBuf {
 
 /// The latest release, from GitHub or, when GitHub fails, from the mirror.
 pub fn check() -> Result<UpdateInfo> {
-    match check_source(Source::GitHub) {
-        Ok(info) => Ok(info),
-        Err(github) => check_source(Source::Mirror).map_err(|mirror| {
-            anyhow!("Could not check for updates. GitHub: {github:#}. git.gtahub.st: {mirror:#}")
-        }),
-    }
+    check_source(Source::GitHub).context("Could not check for updates on GitHub")
 }
 
 fn check_source(source: Source) -> Result<UpdateInfo> {
@@ -629,23 +626,7 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path) -> Res
     };
 
     let client = http_client(Duration::from_secs(300))?;
-    let temp = match download_verified_zip(app, &client, &info, &install_dir) {
-        Ok(temp) => temp,
-        // GitHub answered the check but the download failed: take the same
-        // version from the mirror, verified against the mirror's checksums.
-        Err(github) if info.source == Source::GitHub.name() => {
-            let mirror = check_source(Source::Mirror).map_err(|e| {
-                anyhow!("Download from GitHub failed ({github:#}); the mirror could not be reached either ({e:#})")
-            })?;
-            ensure!(
-                mirror.latest_version == info.latest_version,
-                "Download from GitHub failed ({github:#}); the mirror does not have v{} yet",
-                info.latest_version
-            );
-            download_verified_zip(app, &client, &mirror, &install_dir)?
-        }
-        Err(error) => return Err(error),
-    };
+    let temp = download_verified_zip(app, &client, &info, &install_dir)?;
 
     emit_progress(
         app,

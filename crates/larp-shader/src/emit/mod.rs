@@ -97,6 +97,8 @@
 //!   It binds nothing.
 
 mod alike;
+mod amd;
+pub use amd::{bvh_fences_enabled, heap_first_lane, host_amd, host_rdna2, set_host_amd, set_host_rdna2};
 mod bitcode;
 /// The wave-wide retry of SCC joined behind a per-lane skip, by thread-group size.
 #[cfg(test)]
@@ -225,7 +227,13 @@ pub(crate) const FAST_FP: u32 = 512;
 /// does).
 pub fn shader_opt() -> u32 {
     static PASSES: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
-    *PASSES.get_or_init(|| parse_shader_opt(std::env::var("LARP_SHADER_OPT").ok().as_deref()))
+    let passes = *PASSES.get_or_init(|| parse_shader_opt(std::env::var("LARP_SHADER_OPT").ok().as_deref()));
+    if amd_conservative() { passes & amd::AMD_PASSES } else { passes }
+}
+
+/// An AMD host with `LARP_SHADER_OPT` unset: only the passes larp-amd runs.
+pub(crate) fn amd_conservative() -> bool {
+    amd::host_amd() && std::env::var_os("LARP_SHADER_OPT").is_none()
 }
 
 /// `LARP_SHADER_OPT`'s value; every pass when it is unset or
@@ -384,6 +392,20 @@ pub struct UserData {
 /// Translates the vertex, pixel, compute or mesh program of a console
 /// shader container.
 pub fn translate(container: &[u8]) -> Result<HostShader, ShaderError> {
+    let first = translate_for_host(container);
+    // AMD runs waves of 64 as its widest and waves of 32 too: a program that does not
+    // translate for 64 lanes is translated once more with the forms tested on NVIDIA.
+    if matches!(first, Err(ShaderError::Unsupported { .. })) && amd::host_amd() && lower::host_runs_wave64() {
+        if let Ok(shader) = lower::with_forced_wave32(|| translate_for_host(container)) {
+            return Ok(shader);
+        }
+    }
+    first
+}
+
+/// [`translate`] with the forms of the host's wave size (or those
+/// [`lower::with_forced_wave32`] asks for).
+fn translate_for_host(container: &[u8]) -> Result<HostShader, ShaderError> {
     let _zone = larp_tracy::zone!("shader: translate");
     let c = Container::parse(container)?;
     let mut native = translated_program(&c)?;
@@ -491,6 +513,9 @@ fn translate_built(c: &Container, native: &NativeProgram, p: &ir::Program) -> Re
     FELL_BACK.with(|f| f.set(None));
     if native.stage != HwStage::Ps {
         // Whole-quad mode is a pixel program's: no other stage has a kill that goes on.
+        return structure::without_live_quads(|| translate_structured(c, native, p));
+    }
+    if amd::leaves_at_kill(by_hash::hash(c)) && !structure::live_quad_sources(p).is_empty() {
         return structure::without_live_quads(|| translate_structured(c, native, p));
     }
     match translate_structured(c, native, p) {
@@ -637,6 +662,26 @@ fn emit_forms(
     }
     let original = emit_program(c, native, p, st, io, res);
     let original_needs = lower::take_needs();
+    // A wave64 compute program on an AMD host that wanted every lane: the forms without its
+    // early-outs and skips (faces and water were dropped without this, larp-amd).
+    if amd::host_amd()
+        && !host_uses_wave32()
+        && native.stage == HwStage::Cs
+        && native.wave64
+        && matches!(&original, Err(ShaderError::Unsupported { what, .. }) if lower::needs_every_lane(what))
+    {
+        for form in [ir::without_early_outs(p), ir::without_skips(p, false), ir::without_skips(p, true)] {
+            let Some(p) = form else { continue };
+            let Ok(st) = structure::structure(&p) else { continue };
+            let Ok(io) = io::raise(&p, native) else { continue };
+            let Ok(res) = resource::track(&p, &native.layout, native.stage, Some(&st)) else { continue };
+            let again = emit_program(c, native, &p, &st, &io, &res);
+            if again.is_ok() {
+                return again.map(|(shader, _)| shader);
+            }
+        }
+        lower::take_needs();
+    }
     // A console wave64 compute program on a host of 32-lane waves that
     // still needs 64 lanes, or whose cross-lane code sits where not every
     // lane runs: once more with its early-outs left out

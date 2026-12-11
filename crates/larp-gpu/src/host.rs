@@ -1033,6 +1033,15 @@ pub(crate) fn now_us() -> u64 {
     EPOCH.get_or_init(std::time::Instant::now).elapsed().as_micros() as u64
 }
 
+impl Host {
+    /// The PCI device id of the host's adapter.
+    pub(crate) fn adapter_device_id(&self) -> Option<u32> {
+        // SAFETY: a live adapter.
+        let desc = unsafe { self.adapter.as_ref()?.GetDesc1() };
+        desc.ok().map(|d| d.DeviceId)
+    }
+}
+
 /// The calling thread, as the log's other lines name threads.
 pub(crate) fn thread_id() -> u32 {
     // SAFETY: a plain query.
@@ -1748,6 +1757,34 @@ fn create() -> windows::core::Result<Host> {
             .and_then(|a| a.GetDesc1().ok())
             .is_some_and(|d| d.VendorId == 0x10de);
         larp_shader::emit::set_host_nvidia(nvidia);
+        // AMD (VendorId 0x1002): the translator's and the layer's AMD workarounds. RX 6000
+        // by the PCI device id, else (a card the table does not know) by no byte offset views.
+        let amd_device = adapter
+            .as_ref()
+            .and_then(|a| a.GetDesc1().ok())
+            .filter(|d| d.VendorId == 0x1002)
+            .map(|d| d.DeviceId);
+        larp_shader::emit::set_host_amd(amd_device.is_some());
+        if let Some(id) = amd_device {
+            let generation = crate::amdgen::generation(id);
+            let mut options = [0i32; 4];
+            let byte_offset_views = device
+                .CheckFeatureSupport(D3D12_FEATURE(65), options.as_mut_ptr().cast(), size_of_val(&options) as u32)
+                .is_ok()
+                && options[1] != 0;
+            let rdna2 = crate::amdgen::rdna2_workarounds(generation, byte_offset_views);
+            larp_shader::emit::set_host_rdna2(rdna2);
+            tracing::info!(
+                device = format_args!("{id:04x}"),
+                generation = generation.map_or("not in the table", crate::amdgen::AmdGen::name),
+                byte_offset_views,
+                rdna2,
+                "host device: AMD GPU detected, AMD workarounds active"
+            );
+            if crate::amdgen::driver_too_old(generation, byte_offset_views) {
+                tracing::warn!("host device: this AMD driver is old (no byte offset views): update AMD Software: Adrenalin Edition");
+            }
+        }
         if nvidia && larp_shader::emit::host_float_bits() != 0 {
             tracing::info!(
                 bits = larp_shader::emit::host_float_bits(),

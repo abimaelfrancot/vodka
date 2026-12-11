@@ -750,7 +750,39 @@ fn parse_skip_hashes(value: &str) -> Vec<String> {
         .collect()
 }
 
+/// Breakable-glass prepass program that crashes AMD's shader compiler (larp-amd).
+const AMD_GLASS_PREPASS: &str = "cad3ecfdcdcf2a7d";
+/// Mesh program at whose dispatch RX 9000 cards lose the device (larp-amd 65).
+const AMD_MESH_RX9000: &str = "06a8af4c912176a2";
+
+/// The shader among `shaders` whose pipeline an AMD card leaves out.
+/// `LARP_AMD_LEAVE_OUT=off` draws them all.
+fn amd_left_out(shaders: &[Arc<Shader>]) -> Option<&str> {
+    static HASHES: OnceLock<Vec<&str>> = OnceLock::new();
+    let hashes = HASHES.get_or_init(|| {
+        if !larp_shader::emit::host_amd() || std::env::var_os("LARP_AMD_LEAVE_OUT").is_some_and(|v| v == "off") {
+            return Vec::new();
+        }
+        let mut out = vec![AMD_GLASS_PREPASS];
+        let rx9000 = crate::host::host()
+            .and_then(|h| h.adapter_device_id())
+            .is_some_and(|id| crate::amdgen::generation(id) == Some(crate::amdgen::AmdGen::Rdna4));
+        if rx9000 {
+            out.push(AMD_MESH_RX9000);
+        }
+        tracing::info!(programs = ?out, "pipelines left out on this AMD card");
+        out
+    });
+    shaders
+        .iter()
+        .find(|shader| hashes.iter().any(|h| shader.hash.eq_ignore_ascii_case(h)))
+        .map(|shader| shader.hash.as_str())
+}
+
 fn skipped_shader(shaders: &[Arc<Shader>]) -> Option<&str> {
+    if let Some(hash) = amd_left_out(shaders) {
+        return Some(hash);
+    }
     static HASHES: OnceLock<Vec<String>> = OnceLock::new();
     let hashes = HASHES.get_or_init(|| {
         let value = std::env::var("LARP_SKIP_PIPELINES").unwrap_or_default();

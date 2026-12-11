@@ -358,10 +358,9 @@ fn check_gpu(facts: &Facts) -> Check {
         0x1002 => Check::new(
             "gpu",
             title,
-            Status::Warn,
-            format!("{vram}. VODKA is tuned and tested on NVIDIA only; AMD cards often crash in the shader compiler. LarpCity has a separate AMD build."),
-        )
-        .fix("Open LarpCity releases", false, false),
+            Status::Info,
+            format!("{vram}. Experimental AMD build: set Upscaler and Frame Generation to FSR."),
+        ),
         _ => Check::new("gpu", title, Status::Warn, format!("{vram}. VODKA is tuned and tested on NVIDIA only.")),
     }
 }

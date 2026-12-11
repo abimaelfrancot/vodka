@@ -67,6 +67,7 @@ pub fn sources() -> &'static [&'static str] {
         include_str!("emit/meshcounts.rs"),
         include_str!("emit/meshexact.rs"),
         include_str!("emit/mod.rs"),
+        include_str!("emit/amd.rs"),
         include_str!("emit/own_bits.rs"),
         include_str!("emit/postfx.rs"),
         include_str!("emit/rect.rs"),
@@ -98,6 +99,10 @@ pub fn sources() -> &'static [&'static str] {
 /// `shader_cache` takes them from the settings and keys only the programs they change
 /// ([`emit::with_postfx_strips`]).
 pub const SWITCHES: &[&str] = &[
+    "LARP_BVH_FENCES",
+    "LARP_HEAP_FIRST_LANE",
+    "LARP_HEAP_NONUNIFORM",
+    "LARP_NO_LIVE_QUADS",
     "LARP_CLASSIFIER_UINT",
     "LARP_F16_NATIVE",
     "LARP_INTERP_HIGH_HALF",

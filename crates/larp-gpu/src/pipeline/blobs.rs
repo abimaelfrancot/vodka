@@ -600,6 +600,73 @@ pub(crate) static PASSED_OVER: AtomicU64 = AtomicU64::new(0);
 /// pipeline of the same name meanwhile is given this one.
 static QUEUED: Mutex<Option<HashMap<String, Arc<[u8]>>>> = Mutex::new(None);
 
+#[repr(C)]
+#[derive(Default)]
+struct SehFault {
+    code: u32,
+    access_kind: u32,
+    address: u64,
+    access_address: u64,
+}
+
+unsafe extern "C" {
+    fn larp_seh_call(
+        f: unsafe extern "C" fn(*mut std::ffi::c_void),
+        ctx: *mut std::ffi::c_void,
+        fault: *mut SehFault,
+    ) -> i32;
+}
+
+/// `LARP_COMPILER_GUARD=1|0`; on by default on AMD.
+fn compiler_guard() -> bool {
+    match std::env::var("LARP_COMPILER_GUARD").ok().as_deref().map(str::trim) {
+        Some("1") => true,
+        Some("0") => false,
+        _ => larp_shader::emit::host_amd(),
+    }
+}
+
+/// `create`, with a fault inside the driver's shader compiler caught: that pipeline is then
+/// refused (its draws are skipped) instead of the program ending (larp-amd).
+fn guarded<F>(name: &str, create: F) -> windows::core::Result<ID3D12PipelineState>
+where
+    F: FnOnce() -> windows::core::Result<ID3D12PipelineState>,
+{
+    if !compiler_guard() {
+        return create();
+    }
+    struct Ctx<F> {
+        func: Option<F>,
+        result: Option<windows::core::Result<ID3D12PipelineState>>,
+    }
+    unsafe extern "C" fn trampoline<F>(raw: *mut std::ffi::c_void)
+    where
+        F: FnOnce() -> windows::core::Result<ID3D12PipelineState>,
+    {
+        // SAFETY: `raw` is `guarded`'s live `Ctx<F>`.
+        let ctx = unsafe { &mut *raw.cast::<Ctx<F>>() };
+        if let Some(func) = ctx.func.take() {
+            ctx.result = Some(func());
+        }
+    }
+    let failed = || windows::core::Error::from(windows::Win32::Foundation::E_FAIL);
+    let mut ctx = Ctx { func: Some(create), result: None };
+    let mut fault = SehFault::default();
+    // SAFETY: runs `trampoline::<F>` synchronously with a pointer to `ctx`, which outlives it.
+    let ok = unsafe { larp_seh_call(trampoline::<F>, (&raw mut ctx).cast(), &raw mut fault) };
+    if ok != 0 {
+        return ctx.result.unwrap_or_else(|| Err(failed()));
+    }
+    tracing::error!(
+        pipeline = %label_now(),
+        blob = name,
+        exception = format_args!("{:#010x}", fault.code),
+        address = format_args!("{:#x}", fault.address),
+        "the driver's shader compiler faulted; this pipeline is skipped (LARP_COMPILER_GUARD)"
+    );
+    Err(failed())
+}
+
 /// The pipeline named `name`, of `kind`: by `create` with its cached blob
 /// if there is one, else (or if the host refuses it) by `create(None)`,
 /// its blob then queued for the writer. Returned once made; queuing waits
@@ -620,7 +687,7 @@ pub(crate) fn pipeline(
             let created = Instant::now();
             let made = {
                 let _call = call("load", name);
-                create(Some(&blob))
+                guarded(name, || create(Some(&blob)))
             };
             match made {
                 Ok(pso) => {
@@ -672,7 +739,7 @@ pub(crate) fn pipeline(
     let created = Instant::now();
     let pso = {
         let _call = call("make", name);
-        create(None)?
+        guarded(name, || create(None))?
     };
     COUNTS.without[kind].add(created.elapsed());
     MADE.fetch_add(1, Relaxed);

@@ -1507,6 +1507,11 @@ fn worker_count() -> (usize, usize) {
         Some(n) => (n, n),
         None => (default_workers_for(logical, ram_gib), hold_workers_for(logical, ram_gib)),
     };
+    let (workers, while_held) = if asked.is_none() && larp_shader::emit::host_amd() {
+        (workers.min(8), while_held.min(8))
+    } else {
+        (workers, while_held)
+    };
     tracing::info!(workers, while_held, logical, ram_gib = ?ram_gib, "host pipeline workers: started");
     (workers, while_held)
 }

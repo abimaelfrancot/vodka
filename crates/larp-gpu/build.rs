@@ -17,4 +17,11 @@ fn main() {
         .file("d3d12ma/shim.cpp")
         .warnings(false)
         .compile("larp_d3d12ma");
+    // Plain C, apart from the C++ above: MSVC's `__try`/`__except` around the host's
+    // shader compiler (`pipeline::blobs`).
+    println!("cargo:rerun-if-changed=d3d12ma/seh_guard.c");
+    cc::Build::new()
+        .file("d3d12ma/seh_guard.c")
+        .warnings(false)
+        .compile("larp_seh_guard");
 }

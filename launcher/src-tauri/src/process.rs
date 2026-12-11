@@ -156,6 +156,13 @@ fn resolve_runtime_dir(root: &Path, game_dir: &Path, subdir: &str, marker: &str)
         .find(|dir| dir.join(marker).is_file())
 }
 
+fn host_is_amd() -> bool {
+    crate::hardware::detect().gpu.is_some_and(|gpu| {
+        let gpu = gpu.to_ascii_lowercase();
+        gpu.contains("amd") || gpu.contains("radeon")
+    })
+}
+
 fn resolve_mfg_unlocker(
     root: &Path,
     game_dir: &Path,
@@ -403,7 +410,8 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     if let Some(mult) = xess_fg_mult {
         child.env("LARP_XESS_FG", mult);
     } else if let Some(mfg) =
-        resolve_mfg_unlocker(root, &paths.game_dir, launch, streamline_dir.is_some())?
+        // (MFG-Unlocker is for NVIDIA cards only)
+        resolve_mfg_unlocker(root, &paths.game_dir, launch, streamline_dir.is_some() && !host_is_amd())?
     {
         child.env("LARP_MFG_UNLOCKER", mfg);
         // VODKA already configures the unlocker: keep its first-launch menu closed.

@@ -264,7 +264,12 @@ pub(crate) fn probe_view_limit() {
             };
             made.is_ok()
         };
-        let views = if fits(UNCAPPED_VIEWS) {
+        // Not on AMD: the replacement shaders have the slots of a 1,000,000-view heap built
+        // in, and the larger heap gave a black picture (larp-amd). `LARP_VIEW_HEAP=uncapped`
+        // keeps it.
+        let capped = larp_shader::emit::host_amd()
+            && std::env::var_os("LARP_VIEW_HEAP").is_none_or(|v| v != "uncapped");
+        let views = if !capped && fits(UNCAPPED_VIEWS) {
             UNCAPPED_VIEWS
         } else {
             PORTABLE_VIEWS

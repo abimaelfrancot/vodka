@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.4 — AMD test build (`v0.5.4-amd1`, abimaelfrancot fork)
+
+**Experimental and not yet tested on an AMD card.** VODKA 0.5.4 plus the AMD workarounds of [`iceboerg00/larp-amd`](https://github.com/iceboerg00/larp-amd) amd-4.6.1 (GPL-3.0-or-later). On NVIDIA nothing is meant to change.
+
+On AMD cards only:
+
+- Only larp-amd's shader optimiser passes run (VODKA's further passes are off; `LARP_SHADER_OPT` overrides).
+- Pixel programs read a uniform heap index once per wave; one RX 6000 compute program marks its indices non-uniform.
+- 1,000,000-view descriptor heap (the larger one gave a black picture).
+- Known-crashing pixel programs leave at the kill; the breakable-glass prepass (and one mesh program on RX 9000) is left out.
+- A fault inside the driver's shader compiler skips that pipeline instead of ending the game.
+- 32-lane fallback for programs that do not translate for 64 lanes; no widened split joins; BVH builder fences.
+- At most 8 pipeline workers; MFG-Unlocker is not loaded.
+
+On every card: four replacement shaders declare `WaveSize(32)`; the launcher updates from this fork only.
+
+Not ported: Anti-Lag 2, larp-amd's learned crash list, its newer FSR frame generation fixes and its Linux handling.
+
 ## 0.5.4 — 8 GB VRAM DLSS Frame Gen Hotfix, 32 GB Compile RAM Guard & PC Setup Pagefile Fix (No Shader Recompile)
 
 Drop-in hotfix over `v0.5.3` with **zero shader or pipeline cache invalidation** (all `v0.5.3` compiled shaders and pipelines stay intact):

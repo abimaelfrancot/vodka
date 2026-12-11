@@ -19,6 +19,7 @@ mod submitzones;
 pub mod framewaits;
 #[cfg(feature = "aftermath")]
 mod aftermath;
+mod amdgen;
 mod allocators;
 mod askwhy;
 mod texheap;

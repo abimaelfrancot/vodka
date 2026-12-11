@@ -677,6 +677,12 @@ pub(super) fn effect(f: &Func) -> Effect {
 impl Module {
     /// Runs the clean-up passes named in `passes` ([`ALL`]: every one).
     pub(crate) fn optimise(&mut self, passes: u32) {
+        // AMD: merge, prune and dead code only, as larp-amd. The rest (and the folding of
+        // `waveReadLaneFirst`, which would undo the heap handle workaround) stays off.
+        if crate::emit::amd_conservative() {
+            self.optimise_conservative(passes);
+            return;
+        }
         if passes & (MODULE & !DEAD & !WIDE) != 0 {
             // Values merged in one round can make two joins the same in
             // the next (a loop's registers that only go round), and a
@@ -759,6 +765,25 @@ impl Module {
         } else if passes & (FOLD | INT_RANGE | FIXED | LOADS | IDIOMS | WIDE | DOM_LOADS) != 0 {
             // Folding can remove the last call to an intrinsic. Its unused
             // declaration is invalid even when instruction DCE is disabled.
+            self.drop_unused_functions();
+        }
+    }
+
+    fn optimise_conservative(&mut self, passes: u32) {
+        if passes & (FOLD | REUSE | FACTS | LOADS | FIXED) != 0 {
+            for _ in 0..4 {
+                let mut changed = self.merge(passes);
+                if passes & FOLD != 0 {
+                    changed |= self.prune();
+                }
+                if !changed {
+                    break;
+                }
+            }
+        }
+        if passes & DEAD != 0 {
+            self.drop_dead();
+        } else {
             self.drop_unused_functions();
         }
     }
