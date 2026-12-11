@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.4 — AMD test build 3 (`v0.5.4-amd3`, abimaelfrancot fork)
+
+Two changes for the device-removed crashes seen on an RX 9070 XT. Neither is confirmed as the cause.
+
+- **FSR frame generation 3.1 on RX 9000.** The 4.0 frame generation took RX 9070 XT cards down in larp-amd, so on an RX 9000 the context is now made from the 3.1 version. `LARP_FSR_FG_VERSION=4.0` (or any version name) picks another, `default` takes the newest the card offers. A pin the runtime refuses falls back to the newest. Other cards are unchanged.
+- **Tile mappings go behind the copy queue.** The graphics queue waits for the copies sent so far before it maps or unmaps the geometry buffers they write (larp-amd issue 698: a page fault on an RX 9070 XT). `LARP_TILES_AFTER_COPIES=0` leaves it out.
+- To name the command a crash stopped at, set the Windows user variable `LARP_D3D12_DRED` to `1`: the crash log then lists each command list's last command and the faulting address. It costs a little speed; remove it afterwards.
+
 ## 0.5.4 — AMD test build 2 (`v0.5.4-amd2`, abimaelfrancot fork)
 
 - **Async Compute Queue is off by default on AMD.** With it on, an RX 9000 card hit driver timeouts in `amd1`. If you used `amd1` or VODKA before, your saved choice is kept: check that it is off in Settings.
