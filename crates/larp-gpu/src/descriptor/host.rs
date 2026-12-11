@@ -1571,7 +1571,11 @@ impl HostHeap {
             crate::nullviews::clear();
             crate::nullviews::path(crate::nullviews::PATH_LIST);
         }
-        let kept = make(view, self.cpu(index));
+        let kept = if !self.sampler && sampler_in_views(view, "a slot held by a list") {
+            None
+        } else {
+            make(view, self.cpu(index))
+        };
         let stand_in = if kept.is_none() { neutral_for(view, self.cpu(index)) } else { None };
         self.set_shift(index, kept.as_ref().map_or(0, |k| k.1));
         let kept = kept.map(|k| k.0);
@@ -2098,6 +2102,8 @@ impl HostHeap {
                     (Some(_), None) => {}
                 }
                 event.map(|(kept, _)| (kept, 0))
+            } else if !self.sampler && sampler_in_views(&view, "a title slot mirrored") {
+                None
             } else {
                 make(&view, self.cpu(index))
             };
@@ -3391,6 +3397,24 @@ fn constant_bytes(size: u32) -> u32 {
 /// the title's view (`raw_window`; 0 for any other view), which the slot's
 /// entry in its heap's table of shifts must say ([`HostHeap::set_shift`]);
 /// or `None` if it cannot.
+/// Guards the heaps of views against a sampler's record left in reused frame-allocator
+/// memory (the title's view heap lies in it): on AMD a `CreateSampler` into a heap of views
+/// corrupts the driver's descriptor pointers (an access violation in amdxc64, or a device
+/// removal, seen on an RX 9070 XT). A sampler is never read through a slot of such a heap,
+/// so a null view goes there instead. Only on an AMD card; the first sixteen and then each
+/// power of two are logged. From larp-amd (MrEikka/jaxe v2026.12.06.14, GPL-3.0).
+fn sampler_in_views(view: &View, place: &'static str) -> bool {
+    if !matches!(view, View::Sampler(_) | View::ConsoleSampler(_)) || !larp_shader::emit::host_amd() {
+        return false;
+    }
+    static SEEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seen = SEEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+    if seen <= 16 || seen.is_power_of_two() {
+        tracing::warn!(seen, place, "a sampler's record in a heap of views: a null view there instead");
+    }
+    true
+}
+
 pub(super) fn make(view: &View, at: D3D12_CPU_DESCRIPTOR_HANDLE) -> Option<(Kept, u32)> {
     let (kept, shift, _) = make_inner(view, at)?;
     Some((kept, shift))

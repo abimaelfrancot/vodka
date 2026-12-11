@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.4 — AMD test build 4 (`v0.5.4-amd4`, abimaelfrancot fork)
+
+One change, from comparing against LarpCity's `larp` v1.3.1-amd-rc.4, which ran for 25 minutes on an RX 9070 XT without a device removal. Not confirmed as the cause of the crashes.
+
+- **A sampler's record no longer goes into a heap of views (AMD only).** The title's view heap lies in reused frame-allocator memory, so a slot can still hold a sampler record. On AMD a `CreateSampler` into that heap corrupts the driver's descriptor pointers (an access violation in amdxc64, or a device removal, seen on an RX 9070 XT). A null view goes there instead and the first few cases are logged as `a sampler's record in a heap of views`. Ported from larp-amd and LarpCity.
+
 ## 0.5.4 — AMD test build 3 (`v0.5.4-amd3`, abimaelfrancot fork)
 
 Two changes for the device-removed crashes seen on an RX 9070 XT. Neither is confirmed as the cause.
