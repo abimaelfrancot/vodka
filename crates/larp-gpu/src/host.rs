@@ -2638,7 +2638,7 @@ fn record_twin_copy(
 /// the card stood in.
 pub(crate) fn dred_on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_D3D12_DRED").is_some())
+    *ON.get_or_init(|| std::env::var_os("LARP_D3D12_DRED").is_some_and(|v| v != "0"))
 }
 
 /// Indirect mesh dispatches since the last frame line: the largest group

@@ -470,6 +470,11 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
         child.env("LARP_VSYNC", "1");
     }
     child.env("LARP_ASYNC_COMPUTE", if launch.async_compute { "1" } else { "0" });
+    // AMD test builds: device-removed data on, so a crash names the command and address the card
+    // stopped at. (A value the user set already passes through.)
+    if host_is_amd() && std::env::var_os("LARP_D3D12_DRED").is_none() {
+        child.env("LARP_D3D12_DRED", "1");
+    }
     if launch.weather_fix {
         child.env("LARP_WEATHER_FIX", "1");
     }

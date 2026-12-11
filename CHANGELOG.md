@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.4 — AMD test build 6 (`v0.5.4-amd6`, abimaelfrancot fork)
+
+A diagnostic build: on an AMD card the launcher now turns device-removed data on (`LARP_D3D12_DRED=1`) by itself, so a device removal names the command and the address the card stopped at. It makes the game a little slower. Set `LARP_D3D12_DRED=0` as a Windows user variable to leave it off.
+
 ## 0.5.4 — AMD test build 5 (`v0.5.4-amd5`, abimaelfrancot fork)
 
 From comparing against LarpCity's `larp` v1.3.1-amd-rc.4, which ran for 25 minutes on an RX 9070 XT without a device removal. Not confirmed as the cause of the crashes.
