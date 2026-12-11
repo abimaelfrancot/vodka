@@ -27,10 +27,9 @@ jobs:
 
       - name: Build and package
         shell: pwsh
-        env:
-          COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
         run: |
-          corepack enable
+          # pnpm 11 fails the install over esbuild's unapproved build script.
+          npm install -g pnpm@10
           try {
               ./scripts/build-release.ps1 *>&1 | Tee-Object -FilePath build.log
           } catch {
@@ -47,6 +46,12 @@ jobs:
             --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease `
             --title "VODKA AMD test build ($env:TAG)" `
             --notes "Experimental, not yet tested on an AMD card. See CHANGELOG.md. Unzip to its own folder, outside the game folder, and set upscaler and frame generation to FSR."
+
+      - name: Remove the log branch of an earlier failure
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/ci-log" || true
 
       - name: Keep the logs of a failed build
         if: failure()
