@@ -75,12 +75,22 @@ function Assert-BuildId([string]$Name, [byte[]]$Bytes, [string]$Expected) {
     }
 }
 
+# Sets a variable of this process, or removes it for $null. (PowerShell 7.5 and later would
+# set it to an empty string instead, which cargo reads as a value.)
+function Set-ProcessVariable([string]$Name, $Value) {
+    if ($null -eq $Value) {
+        Remove-Item -LiteralPath "Env:$Name" -ErrorAction SilentlyContinue
+    } else {
+        [Environment]::SetEnvironmentVariable($Name, $Value, 'Process')
+    }
+}
+
 # Runs a native command in a folder with extra environment variables, restoring them after.
 function Invoke-Build([string]$Dir, [hashtable]$Env, [scriptblock]$Command) {
     $previous = @{}
     foreach ($name in $Env.Keys) {
         $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
-        [Environment]::SetEnvironmentVariable($name, $Env[$name], 'Process')
+        Set-ProcessVariable $name $Env[$name]
     }
     Push-Location -LiteralPath $Dir
     # cargo and pnpm report progress on stderr; with output redirected, Windows PowerShell
@@ -92,7 +102,7 @@ function Invoke-Build([string]$Dir, [hashtable]$Env, [scriptblock]$Command) {
     } finally {
         Pop-Location
         foreach ($name in $previous.Keys) {
-            [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process')
+            Set-ProcessVariable $name $previous[$name]
         }
     }
 }

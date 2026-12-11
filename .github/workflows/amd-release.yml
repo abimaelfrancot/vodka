@@ -6,7 +6,7 @@ name: AMD release
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/amd-release.yml', 'CHANGELOG.md']
+    paths: ['.github/workflows/amd-release.yml', 'CHANGELOG.md', 'scripts/build-release.ps1', 'launcher/**', 'crates/**']
   workflow_dispatch:
     inputs:
       tag:
