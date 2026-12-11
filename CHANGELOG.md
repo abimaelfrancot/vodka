@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.4 — AMD test build 5 (`v0.5.4-amd5`, abimaelfrancot fork)
+
+From comparing against LarpCity's `larp` v1.3.1-amd-rc.4, which ran for 25 minutes on an RX 9070 XT without a device removal. Not confirmed as the cause of the crashes.
+
+- **Video memory priorities (all GPUs).** Windows' video memory manager treated every heap and resource alike, so hot frame resources could be paged out across PCIe under memory pressure. Now render targets, depth buffers, frame generation and sharpening surfaces and the card's own buffer heaps rank highest; shader-writable buffers and textures next; upload, read-back and shared staging buffers lowest (`residency.rs`, ported from LarpCity). `LARP_RESIDENCY_PRIORITY=0` turns it off.
+
 ## 0.5.4 — AMD test build 4 (`v0.5.4-amd4`, abimaelfrancot fork)
 
 One change, from comparing against LarpCity's `larp` v1.3.1-amd-rc.4, which ran for 25 minutes on an RX 9070 XT without a device removal. Not confirmed as the cause of the crashes.
