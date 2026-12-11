@@ -156,7 +156,7 @@ fn resolve_runtime_dir(root: &Path, game_dir: &Path, subdir: &str, marker: &str)
         .find(|dir| dir.join(marker).is_file())
 }
 
-fn host_is_amd() -> bool {
+pub(crate) fn host_is_amd() -> bool {
     crate::hardware::detect().gpu.is_some_and(|gpu| {
         let gpu = gpu.to_ascii_lowercase();
         gpu.contains("amd") || gpu.contains("radeon")
@@ -469,9 +469,7 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     if launch.vsync {
         child.env("LARP_VSYNC", "1");
     }
-    if !launch.async_compute {
-        child.env("LARP_ASYNC_COMPUTE", "0");
-    }
+    child.env("LARP_ASYNC_COMPUTE", if launch.async_compute { "1" } else { "0" });
     if launch.weather_fix {
         child.env("LARP_WEATHER_FIX", "1");
     }

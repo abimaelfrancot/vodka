@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.4 — AMD test build 2 (`v0.5.4-amd2`, abimaelfrancot fork)
+
+- **Async Compute Queue is off by default on AMD.** With it on, an RX 9000 card hit driver timeouts in `amd1`. If you used `amd1` or VODKA before, your saved choice is kept: check that it is off in Settings.
+- On AMD the launcher no longer offers or downloads DLSS, Streamline or MFG-Unlocker. Files already downloaded are harmless.
+
 ## 0.5.4 — AMD test build (`v0.5.4-amd1`, abimaelfrancot fork)
 
 **Experimental and not yet tested on an AMD card.** VODKA 0.5.4 plus the AMD workarounds of [`iceboerg00/larp-amd`](https://github.com/iceboerg00/larp-amd) amd-4.6.1 (GPL-3.0-or-later). On NVIDIA nothing is meant to change.

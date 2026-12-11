@@ -392,9 +392,17 @@ fn status(root: &Path, package: &Package) -> Status {
     }
 }
 
+/// Packages only an NVIDIA card can use.
+const NVIDIA_ONLY: [&str; 5] = ["dlss", "dlss-rr", "dlss-int8", "streamline", "mfg"];
+
+/// The packages offered on this PC: on an AMD card, without NVIDIA's.
+fn offered() -> impl Iterator<Item = &'static Package> {
+    let amd = crate::process::host_is_amd();
+    PACKAGES.iter().filter(move |package| !(amd && NVIDIA_ONLY.contains(&package.id)))
+}
+
 pub fn list(root: Option<&Path>) -> Vec<Status> {
-    PACKAGES
-        .iter()
+    offered()
         .map(|package| {
             if let Some(root) = root {
                 status(root, package)
@@ -576,7 +584,7 @@ pub fn install(app: &AppHandle, root: &Path, id: Option<&str>) -> Result<()> {
         return Ok(());
     }
     let mut errors = Vec::new();
-    for package in PACKAGES {
+    for package in offered() {
         let current = status(root, package);
         if current.status == State::Missing
             && let Err(error) = install_one(app, &client, root, package, &current)

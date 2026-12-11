@@ -1,8 +1,12 @@
 name: AMD release
 
 # Builds the Windows package and publishes it as a pre-release (which creates its
-# tag). Run it by hand, with a new tag for each release.
+# tag). It runs when the tag named in .github/amd-release-tag changes on main, or by
+# hand with a new tag.
 on:
+  push:
+    branches: [main]
+    paths: ['.github/amd-release-tag']
   workflow_dispatch:
     inputs:
       tag:
@@ -17,9 +21,15 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 120
     env:
-      TAG: ${{ github.event.inputs.tag }}
+      INPUT_TAG: ${{ github.event.inputs.tag }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Pick the release tag
+        shell: pwsh
+        run: |
+          $tag = if ($env:INPUT_TAG) { $env:INPUT_TAG } else { (Get-Content .github/amd-release-tag -TotalCount 1).Trim() }
+          "TAG=$tag" >> $env:GITHUB_ENV
 
       - name: Build and package
         shell: pwsh

@@ -88,7 +88,8 @@ impl Default for LaunchOptions {
             ultrawide: false,
             allow_tearing: true,
             vsync: false,
-            async_compute: true,
+            // (off on AMD cards: it hung an RX 9000)
+            async_compute: !crate::process::host_is_amd(),
             weather_fix: false,
             ds_triggers: true,
             ds_trigger_strength: "strong".into(),
