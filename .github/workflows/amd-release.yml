@@ -1,10 +1,12 @@
 name: AMD release
 
-# Builds the Windows package and publishes it as a pre-release. Runs when a tag
-# `v*-amd*` is pushed, or by hand.
+# Builds the Windows package and publishes it as a pre-release (which creates its
+# tag). Runs by hand, or when this file or the changelog changes on main; an
+# existing release is left alone.
 on:
   push:
-    tags: ['v*-amd*']
+    branches: [main]
+    paths: ['.github/workflows/amd-release.yml', 'CHANGELOG.md']
   workflow_dispatch:
     inputs:
       tag:
@@ -19,7 +21,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 120
     env:
-      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      TAG: ${{ github.event.inputs.tag || 'v0.5.4-amd1' }}
     steps:
       - uses: actions/checkout@v4
 
